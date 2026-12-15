@@ -1050,7 +1050,21 @@
         studiedByClass: {},
         progressByClass: {},
         weekMarkersByClass: {},
-        assignments: []
+        assignments: [],
+        githubConfig: {
+          owner: 'duyet4029',
+          repo: 'khgd-khoa--dien',
+          branch: 'main',
+          path: 'database_khoa_dien_dien_tu.json',
+          token: '',
+          autoLoad: true,
+          lastSha: '',
+          lastSyncAt: ''
+        },
+        adminConfig: {
+          passwordHash: 'vhqn_6e1ec5074c6c5173',
+          updatedAt: ''
+        }
       };
     }
 
@@ -1183,6 +1197,36 @@
       const base = getDefaultState();
       const merged = Object.assign({}, base, db);
       merged.settings = Object.assign({}, base.settings, db.settings || {});
+      merged.githubConfig = Object.assign({}, base.githubConfig, (db.githubConfig && typeof db.githubConfig === 'object') ? db.githubConfig : {});
+      merged.adminConfig = Object.assign({}, base.adminConfig, (db.adminConfig && typeof db.adminConfig === 'object') ? db.adminConfig : {});
+      // Đồng bộ githubConfig & adminConfig từ JSON nạp vào sang localStorage (giữ token local nếu JSON không chứa token)
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const localGhRaw = localStorage.getItem('vhqn_github_cfg_v1');
+          const localGh = localGhRaw ? JSON.parse(localGhRaw) : {};
+          const incomingGh = (db.githubConfig && typeof db.githubConfig === 'object') ? db.githubConfig : null;
+          if (incomingGh && (incomingGh.owner || incomingGh.repo || incomingGh.token || incomingGh.path)) {
+            const syncedGh = Object.assign({}, base.githubConfig, localGh, incomingGh);
+            if (!incomingGh.token && localGh && localGh.token) {
+              syncedGh.token = localGh.token;
+            }
+            merged.githubConfig = syncedGh;
+            localStorage.setItem('vhqn_github_cfg_v1', JSON.stringify(syncedGh));
+          } else if (localGh && (localGh.owner || localGh.repo || localGh.token)) {
+            merged.githubConfig = Object.assign({}, base.githubConfig, localGh);
+          }
+
+          const localAdmRaw = localStorage.getItem('vhqn_admin_cfg_v1');
+          const localAdm = localAdmRaw ? JSON.parse(localAdmRaw) : {};
+          const incomingAdm = (db.adminConfig && typeof db.adminConfig === 'object') ? db.adminConfig : null;
+          if (incomingAdm && incomingAdm.passwordHash) {
+            merged.adminConfig = Object.assign({}, base.adminConfig, incomingAdm);
+            localStorage.setItem('vhqn_admin_cfg_v1', JSON.stringify(merged.adminConfig));
+          } else if (localAdm && localAdm.passwordHash) {
+            merged.adminConfig = Object.assign({}, base.adminConfig, localAdm);
+          }
+        }
+      } catch (e) {}
       if (!Array.isArray(merged.majors) || !merged.majors.length) merged.majors = base.majors;
       if (!Array.isArray(merged.classes)) merged.classes = [];
       if (!Array.isArray(merged.teachers)) merged.teachers = [];
@@ -1427,11 +1471,17 @@
     }
 
     function buildPersistableState(srcState = state) {
-      if (Array.isArray(srcState.terms) && srcState.terms.length > 0) {
-        const { assignments, exams, holidays, progressByClass, weekMarkersByClass, ...rest } = srcState;
+      const ghCfg = (typeof getGitHubConfig === 'function') ? getGitHubConfig() : (srcState.githubConfig || {});
+      const admCfg = (typeof getAdminConfig === 'function') ? getAdminConfig() : (srcState.adminConfig || {});
+      const enriched = Object.assign({}, srcState, {
+        githubConfig: Object.assign({}, ghCfg),
+        adminConfig: Object.assign({}, admCfg)
+      });
+      if (Array.isArray(enriched.terms) && enriched.terms.length > 0) {
+        const { assignments, exams, holidays, progressByClass, weekMarkersByClass, ...rest } = enriched;
         return rest;
       }
-      return srcState;
+      return enriched;
     }
 
     function switchActiveTerm(termId) {
@@ -1681,6 +1731,7 @@
        ========================================================================= */
     const MAX_UNDO_STEPS = 40;
     const GITHUB_CFG_KEY = 'vhqn_github_cfg_v1';
+    const ADMIN_CFG_KEY = 'vhqn_admin_cfg_v1';
     const OFFLINE_VER_FALLBACK_KEY = 'vhqn_offline_versions_fallback_v1';
     const OFFLINE_VER_DB_NAME = 'vhqn_khgd_versions_v1';
     const OFFLINE_VER_STORE = 'versions';
@@ -1944,11 +1995,67 @@
       return `${dd}/${mm}/${yyyy} ${hh}:${mi}:${ss}`;
     }
 
-    /* ---------- GITHUB ONLINE SYNC ENGINE ---------- */
+    /* ---------- ADMIN PASSWORD & GITHUB ONLINE SYNC ENGINE ---------- */
+    function hashAdminPassword(raw) {
+      const s = String(raw || '');
+      let h1 = 0x811c9dc5;
+      let h2 = 0x9e3779b9;
+      for (let i = 0; i < s.length; i++) {
+        const c = s.charCodeAt(i);
+        h1 ^= c;
+        h1 = Math.imul(h1, 0x01000193) >>> 0;
+        h2 = (Math.imul(h2, 33) ^ c) >>> 0;
+        h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+      }
+      for (let r = 0; r < 4; r++) {
+        h1 = Math.imul((h1 ^ (h1 >>> 16)) >>> 0, 0x45d9f3b) >>> 0;
+        h2 = Math.imul((h2 ^ (h2 >>> 15)) >>> 0, 0x27d4eb2d) >>> 0;
+      }
+      return 'vhqn_' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+    }
+
+    const DEFAULT_ADMIN_PASSWORD_HASH = hashAdminPassword('Vhqn@123');
+
+    function getAdminConfig() {
+      const def = {
+        passwordHash: DEFAULT_ADMIN_PASSWORD_HASH,
+        updatedAt: ''
+      };
+      try {
+        const raw = localStorage.getItem(ADMIN_CFG_KEY);
+        const fromLs = raw ? JSON.parse(raw) : null;
+        const fromState = (typeof state !== 'undefined' && state && state.adminConfig) ? state.adminConfig : null;
+        const merged = Object.assign({}, def, fromState || {}, fromLs || {});
+        if (!merged.passwordHash) merged.passwordHash = DEFAULT_ADMIN_PASSWORD_HASH;
+        return merged;
+      } catch {
+        return def;
+      }
+    }
+
+    function saveAdminConfig(cfg) {
+      const next = {
+        passwordHash: (cfg && cfg.passwordHash) ? cfg.passwordHash : DEFAULT_ADMIN_PASSWORD_HASH,
+        updatedAt: (cfg && cfg.updatedAt) ? cfg.updatedAt : new Date().toISOString()
+      };
+      try { localStorage.setItem(ADMIN_CFG_KEY, JSON.stringify(next)); } catch {}
+      if (typeof state !== 'undefined' && state) {
+        state.adminConfig = Object.assign({}, next);
+        saveState(true);
+      }
+      return next;
+    }
+
+    function verifyAdminPassword(inputPass) {
+      const cfg = getAdminConfig();
+      const targetHash = cfg.passwordHash || DEFAULT_ADMIN_PASSWORD_HASH;
+      return hashAdminPassword(inputPass) === targetHash;
+    }
+
     function getGitHubConfig() {
       const def = {
-        owner: '',
-        repo: '',
+        owner: 'duyet4029',
+        repo: 'khgd-khoa--dien',
         branch: 'main',
         path: 'database_khoa_dien_dien_tu.json',
         token: '',
@@ -1958,15 +2065,34 @@
       };
       try {
         const raw = localStorage.getItem(GITHUB_CFG_KEY);
-        return raw ? Object.assign(def, JSON.parse(raw)) : def;
+        const fromLs = raw ? JSON.parse(raw) : null;
+        const fromState = (typeof state !== 'undefined' && state && state.githubConfig) ? state.githubConfig : null;
+        const merged = Object.assign({}, def, fromState || {}, fromLs || {});
+        if (!merged.token && fromState && fromState.token) merged.token = fromState.token;
+        return merged;
       } catch {
         return def;
       }
     }
 
     function saveGitHubConfig(cfg) {
-      try { localStorage.setItem(GITHUB_CFG_KEY, JSON.stringify(cfg)); } catch {}
+      const next = Object.assign({
+        owner: 'duyet4029',
+        repo: 'khgd-khoa--dien',
+        branch: 'main',
+        path: 'database_khoa_dien_dien_tu.json',
+        token: '',
+        autoLoad: true,
+        lastSha: '',
+        lastSyncAt: ''
+      }, cfg || {});
+      try { localStorage.setItem(GITHUB_CFG_KEY, JSON.stringify(next)); } catch {}
+      if (typeof state !== 'undefined' && state) {
+        state.githubConfig = Object.assign({}, next);
+        saveState(true);
+      }
       updateGitHubStatusUI();
+      return next;
     }
 
     function isGitHubConfigured(cfg = getGitHubConfig()) {
@@ -2063,11 +2189,12 @@
         saveState();
         renderAll();
 
-        cfg.lastSha = data.sha || '';
-        cfg.lastSyncAt = new Date().toISOString();
-        saveGitHubConfig(cfg);
+        const nextCfg = getGitHubConfig();
+        nextCfg.lastSha = data.sha || '';
+        nextCfg.lastSyncAt = new Date().toISOString();
+        saveGitHubConfig(nextCfg);
         sessionDirty = false;
-        showToast(`Đã tải dữ liệu mới nhất từ GitHub (${cfg.owner}/${cfg.repo})!`, 'success');
+        showToast(`Đã tải dữ liệu mới nhất từ GitHub (${nextCfg.owner}/${nextCfg.repo})!`, 'success');
         return true;
       } catch (err) {
         updateGitHubStatusUI('error', 'Offline/Lỗi');
@@ -2178,78 +2305,225 @@
       }
     }
 
-    function openGitHubConfigModal() {
-      const cfg = getGitHubConfig();
-      openModal('Đồng bộ Database Online qua GitHub', `
-        <form id="formGitHubCfg" class="space-y-3 text-xs sm:text-sm">
-          <div class="p-3 rounded-xl bg-blue-50/80 border border-blue-200 text-xs text-blue-950 space-y-1">
-            <div class="font-bold">Chế độ mặc định tải Online &amp; trao đổi 2 chiều (Offline ↔ Online):</div>
-            <div>• Khi mở chương trình có internet, ứng dụng tự động tải file <code>.json</code> mới nhất từ kho GitHub Private của bạn.</div>
-            <div>• Bạn có thể nạp file <code>.json</code> từ máy tính rồi bấm <strong>Lưu lên GitHub</strong>, hoặc tải từ GitHub rồi bấm <strong>Lưu JSON</strong> về máy.</div>
-          </div>
+    let activeGitHubModalTab = 'github';
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Tài khoản GitHub (Username / Owner)</label>
-              <input type="text" id="ghOwner" required value="${cfg.owner || ''}" placeholder="VD: duyetdt" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+    function openGitHubConfigModal(initialTab = 'github') {
+      activeGitHubModalTab = initialTab || 'github';
+      openModal('Xác thực Cấu hình GitHub & Admin', `
+        <form id="formGitHubGate" class="space-y-4 text-xs sm:text-sm">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3">
+            <div class="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="lock" class="w-4 h-4"></i>
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Tên kho lưu trữ (Repository — nên đặt Private)</label>
-              <input type="text" id="ghRepo" required value="${cfg.repo || ''}" placeholder="VD: khgd-khoa-dien" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Nhánh (Branch)</label>
-              <input type="text" id="ghBranch" value="${cfg.branch || 'main'}" placeholder="main" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Đường dẫn file Database (.json)</label>
-              <input type="text" id="ghPath" required value="${cfg.path || 'database_khoa_dien_dien_tu.json'}" placeholder="database_khoa_dien_dien_tu.json" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+            <div class="space-y-1 text-slate-700">
+              <div class="font-bold text-slate-900">Khu vực bảo mật cấu hình GitHub &amp; Admin</div>
+              <div class="text-xs">Vui lòng nhập mật khẩu quản trị để xem/sửa Key (Token), cấu hình đồng bộ GitHub hoặc đổi mật khẩu Admin.</div>
             </div>
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Personal Access Token (chỉ lưu cục bộ trên trình duyệt này)</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu truy cập</label>
             <div class="flex gap-2">
-              <input type="password" id="ghToken" required value="${cfg.token || ''}" placeholder="github_pat_... hoặc ghp_..." class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 font-mono text-xs" />
-              <button type="button" onclick="const el=document.getElementById('ghToken'); el.type=el.type==='password'?'text':'password';" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold">Hiện/Ẩn</button>
+              <input type="password" id="ghGatePassword" required autofocus autocomplete="current-password" placeholder="Nhập mật khẩu..." class="flex-1 px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <button type="button" onclick="const el=document.getElementById('ghGatePassword'); el.type=el.type==='password'?'text':'password';" class="px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold">Hiện/Ẩn</button>
             </div>
+            <div id="ghGateError" class="hidden mt-1.5 text-xs font-semibold text-red-600">Mật khẩu không đúng. Vui lòng thử lại!</div>
           </div>
 
-          <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-800">
-            <input type="checkbox" id="ghAutoLoad" ${cfg.autoLoad !== false ? 'checked' : ''} class="w-4 h-4 accent-blue-600" />
-            Mặc định tự động tải dữ liệu Online từ GitHub mỗi khi mở chương trình
-          </label>
-
-          <details class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700">
-            <summary class="font-bold cursor-pointer text-slate-800">Hướng dẫn tạo kho &amp; Token GitHub (4 bước nhanh)</summary>
-            <ol class="list-decimal pl-5 mt-2 space-y-1">
-              <li>Đăng nhập <strong>github.com</strong> → bấm <strong>New repository</strong> → đặt tên (VD: <code>khgd-khoa-dien</code>), chọn chế độ <strong>Private</strong>, tích <em>Add a README file</em> → <strong>Create repository</strong>.</li>
-              <li>Vào <strong>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</strong>.</li>
-              <li>Ở mục <strong>Repository access</strong> chọn <em>Only select repositories</em> → chọn kho vừa tạo; ở mục <strong>Permissions → Repository permissions → Contents</strong> chọn <strong>Read and write</strong>.</li>
-              <li>Bấm <strong>Generate token</strong>, copy mã dán vào ô Token bên trên rồi bấm <strong>Lưu cấu hình</strong>.</li>
-            </ol>
-          </details>
-
-          <div class="pt-3 border-t flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="saveGitHubCfgFromForm(); loadFromGitHub(true);" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold">Tải từ GitHub</button>
-              <button type="button" onclick="saveGitHubCfgFromForm(); saveToGitHub();" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Đẩy dữ liệu lên GitHub</button>
-            </div>
-            <div class="flex gap-2">
-              <button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-lg border border-slate-300">Đóng</button>
-              <button type="submit" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">Lưu cấu hình</button>
-            </div>
+          <div class="pt-3 border-t flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700">Hủy</button>
+            <button type="submit" class="px-5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">Mở khóa</button>
           </div>
         </form>`);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => document.getElementById('ghGatePassword')?.focus(), 50);
+
+      document.getElementById('formGitHubGate').addEventListener('submit', e => {
+        e.preventDefault();
+        const pass = document.getElementById('ghGatePassword')?.value || '';
+        if (!verifyAdminPassword(pass)) {
+          const errEl = document.getElementById('ghGateError');
+          if (errEl) errEl.classList.remove('hidden');
+          const inp = document.getElementById('ghGatePassword');
+          if (inp) { inp.focus(); inp.select(); }
+          return;
+        }
+        renderUnlockedGitHubAndAdminModal();
+      });
+    }
+
+    function switchGitHubModalTab(tab) {
+      activeGitHubModalTab = tab;
+      const pGh = document.getElementById('panelGhConfig');
+      const pAdm = document.getElementById('panelAdminConfig');
+      const tGh = document.getElementById('tabBtnGhConfig');
+      const tAdm = document.getElementById('tabBtnAdminConfig');
+      if (pGh) pGh.classList.toggle('hidden', tab !== 'github');
+      if (pAdm) pAdm.classList.toggle('hidden', tab !== 'admin');
+      if (tGh) tGh.className = `px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${tab === 'github' ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+      if (tAdm) tAdm.className = `px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${tab === 'admin' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+    }
+
+    function renderUnlockedGitHubAndAdminModal() {
+      const cfg = getGitHubConfig();
+      const adm = getAdminConfig();
+      const admUpdated = adm.updatedAt ? `Đổi lần cuối: ${formatDateTimeVN(adm.updatedAt)}` : 'Đang dùng mật khẩu mặc định';
+      openModal('Cấu hình GitHub & Mục Admin', `
+        <div class="space-y-3 text-xs sm:text-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+            <div class="flex gap-1.5">
+              <button type="button" id="tabBtnGhConfig" onclick="switchGitHubModalTab('github')">Cấu hình GitHub</button>
+              <button type="button" id="tabBtnAdminConfig" onclick="switchGitHubModalTab('admin')">Mục Admin (Mật khẩu)</button>
+            </div>
+            <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">Đã mở khóa</span>
+          </div>
+
+          <div id="panelGhConfig">
+            <form id="formGitHubCfg" class="space-y-3">
+              <div class="p-3 rounded-xl bg-blue-50/80 border border-blue-200 text-xs text-blue-950 space-y-1">
+                <div class="font-bold">Đồng bộ 2 chiều &amp; tự động nạp khi mở web:</div>
+                <div>• Thông số GitHub (Owner, Repo, Branch, Path, Key/Token) và cấu hình Admin được lưu trực tiếp vào <strong>file .json</strong> khi bạn bấm <strong>Lưu JSON</strong> hoặc <strong>Lưu lên GitHub</strong>.</div>
+                <div>• Khi mở web ở máy mới có kèm file <code>database_khoa_dien_dien_tu.json</code>, hệ thống tự nạp dữ liệu và cấu hình GitHub ngay lập tức.</div>
+              </div>
+
+              <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900">
+                <strong>Lưu ý bảo mật:</strong> Nếu đẩy file <code>.json</code> có chứa Token lên kho <strong>Public</strong>, GitHub sẽ tự động thu hồi Token. Chỉ giữ Token trong <code>.json</code> khi lưu trên máy hoặc đồng bộ vào kho <strong>Private</strong>.
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tài khoản GitHub (Username / Owner)</label>
+                  <input type="text" id="ghOwner" required value="${cfg.owner || ''}" placeholder="VD: duyet4029" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tên kho lưu trữ (Repository — nên đặt Private)</label>
+                  <input type="text" id="ghRepo" required value="${cfg.repo || ''}" placeholder="VD: khgd-khoa--dien" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Nhánh (Branch)</label>
+                  <input type="text" id="ghBranch" value="${cfg.branch || 'main'}" placeholder="main" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Đường dẫn file Database (.json)</label>
+                  <input type="text" id="ghPath" required value="${cfg.path || 'database_khoa_dien_dien_tu.json'}" placeholder="database_khoa_dien_dien_tu.json" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Personal Access Token (lưu trong trình duyệt &amp; file .json)</label>
+                <div class="flex gap-2">
+                  <input type="password" id="ghToken" required value="${cfg.token || ''}" placeholder="github_pat_... hoặc ghp_..." class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 font-mono text-xs" />
+                  <button type="button" onclick="const el=document.getElementById('ghToken'); el.type=el.type==='password'?'text':'password';" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold">Hiện/Ẩn</button>
+                </div>
+              </div>
+
+              <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-800">
+                <input type="checkbox" id="ghAutoLoad" ${cfg.autoLoad !== false ? 'checked' : ''} class="w-4 h-4 accent-blue-600" />
+                Mặc định tự động tải dữ liệu Online từ GitHub mỗi khi mở chương trình
+              </label>
+
+              <details class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                <summary class="font-bold cursor-pointer text-slate-800">Hướng dẫn tạo kho &amp; Token GitHub (4 bước nhanh)</summary>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                  <li>Đăng nhập <strong>github.com</strong> → bấm <strong>New repository</strong> → đặt tên (VD: <code>khgd-khoa--dien</code>), chọn chế độ <strong>Private</strong>, tích <em>Add a README file</em> → <strong>Create repository</strong>.</li>
+                  <li>Vào <strong>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</strong>.</li>
+                  <li>Ở mục <strong>Repository access</strong> chọn <em>Only select repositories</em> → chọn kho vừa tạo; ở mục <strong>Permissions → Repository permissions → Contents</strong> chọn <strong>Read and write</strong>.</li>
+                  <li>Bấm <strong>Generate token</strong>, copy mã dán vào ô Token bên trên rồi bấm <strong>Lưu cấu hình</strong>.</li>
+                </ol>
+              </details>
+
+              <div class="pt-3 border-t flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="saveGitHubCfgFromForm(); loadFromGitHub(true);" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold">Tải từ GitHub</button>
+                  <button type="button" onclick="saveGitHubCfgFromForm(); saveToGitHub();" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Đẩy dữ liệu lên GitHub</button>
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-lg border border-slate-300">Đóng</button>
+                  <button type="submit" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">Lưu cấu hình</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div id="panelAdminConfig" class="hidden">
+            <form id="formAdminPass" class="space-y-3">
+              <div class="p-3 rounded-xl bg-indigo-50/80 border border-indigo-200 text-xs text-indigo-950 space-y-1">
+                <div class="font-bold">Quản lý mật khẩu Admin (${admUpdated})</div>
+                <div>Mật khẩu mới sẽ được lưu vào trình duyệt và tự động ghi vào <code>.json</code> khi bạn bấm <strong>Lưu JSON</strong> hoặc <strong>Lưu lên GitHub</strong>.</div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu hiện tại</label>
+                <input type="password" id="adminOldPass" required placeholder="Nhập mật khẩu hiện tại..." class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu mới (tối thiểu 4 ký tự)</label>
+                  <input type="password" id="adminNewPass" required minlength="4" placeholder="Nhập mật khẩu mới..." class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Xác nhận mật khẩu mới</label>
+                  <input type="password" id="adminConfirmPass" required minlength="4" placeholder="Nhập lại mật khẩu mới..." class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+                </div>
+              </div>
+              <div id="adminPassMsg" class="hidden text-xs font-semibold"></div>
+
+              <div class="pt-3 border-t flex justify-end gap-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-lg border border-slate-300">Đóng</button>
+                <button type="submit" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Lưu mật khẩu Admin</button>
+              </div>
+            </form>
+          </div>
+        </div>`);
+
+      switchGitHubModalTab(activeGitHubModalTab);
 
       document.getElementById('formGitHubCfg').addEventListener('submit', e => {
         e.preventDefault();
         saveGitHubCfgFromForm();
         closeModal();
-        showToast('Đã lưu cấu hình đồng bộ GitHub!', 'success');
+        showToast('Đã lưu cấu hình GitHub (sẽ tự lưu kèm khi xuất .json / đẩy GitHub)!', 'success');
+      });
+
+      document.getElementById('formAdminPass').addEventListener('submit', e => {
+        e.preventDefault();
+        const oldP = document.getElementById('adminOldPass')?.value || '';
+        const newP = document.getElementById('adminNewPass')?.value || '';
+        const cfmP = document.getElementById('adminConfirmPass')?.value || '';
+        const msgEl = document.getElementById('adminPassMsg');
+        const showErr = (txt) => {
+          if (msgEl) {
+            msgEl.textContent = txt;
+            msgEl.className = 'text-xs font-semibold text-red-600';
+          }
+        };
+        if (!verifyAdminPassword(oldP)) {
+          showErr('Mật khẩu hiện tại không đúng!');
+          return;
+        }
+        if (newP.length < 4) {
+          showErr('Mật khẩu mới phải có ít nhất 4 ký tự!');
+          return;
+        }
+        if (newP !== cfmP) {
+          showErr('Xác nhận mật khẩu mới không khớp!');
+          return;
+        }
+        saveAdminConfig({
+          passwordHash: hashAdminPassword(newP),
+          updatedAt: new Date().toISOString()
+        });
+        if (msgEl) {
+          msgEl.textContent = 'Đã đổi mật khẩu Admin thành công! Hãy bấm "Lưu JSON" hoặc "Đẩy lên GitHub" để đồng bộ vào file .json.';
+          msgEl.className = 'text-xs font-semibold text-emerald-700';
+        }
+        document.getElementById('adminOldPass').value = '';
+        document.getElementById('adminNewPass').value = '';
+        document.getElementById('adminConfirmPass').value = '';
+        showToast('Đã cập nhật mật khẩu Admin mới!', 'success');
       });
     }
 
@@ -2265,8 +2539,7 @@
         lastSha: old.lastSha || '',
         lastSyncAt: old.lastSyncAt || ''
       };
-      saveGitHubConfig(next);
-      return next;
+      return saveGitHubConfig(next);
     }
 
     /* ---------- VERSION HISTORY MODAL (OFFLINE + GITHUB COMMITS) ---------- */
@@ -9429,11 +9702,32 @@
       // Initial render
       switchTab('plan');
 
-      // Mặc định tự động tải Database từ GitHub Online nếu đã cấu hình và có internet
-      const ghCfg = getGitHubConfig();
-      if (isGitHubConfigured(ghCfg) && ghCfg.autoLoad !== false && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-        loadFromGitHub(false);
-      }
+      // Tự động nạp database_khoa_dien_dien_tu.json cùng thư mục khi mở web lần đầu hoặc chưa có dữ liệu/cấu hình, sau đó đồng bộ GitHub Online nếu đã cấu hình
+      (async () => {
+        const needsLocalBoot = (!state.classes || state.classes.length === 0) || !isGitHubConfigured(getGitHubConfig());
+        if (needsLocalBoot && typeof fetch === 'function' && typeof location !== 'undefined' && location.protocol !== 'file:') {
+          try {
+            const localRes = await fetch('./database_khoa_dien_dien_tu.json?_t=' + Date.now());
+            if (localRes && localRes.ok) {
+              const localDb = await localRes.json();
+              if (localDb && localDb.settings && Array.isArray(localDb.classes)) {
+                state = normalizeDatabase(localDb);
+                saveState(true);
+                resetUndoBaseline();
+                updateGitHubStatusUI();
+                renderAll();
+                showToast('Đã tự động nạp dữ liệu từ database_khoa_dien_dien_tu.json!', 'success');
+              }
+            }
+          } catch (e) {
+            // Bỏ qua nếu không có file .json cục bộ hoặc chạy offline
+          }
+        }
+        const ghCfg = getGitHubConfig();
+        if (isGitHubConfigured(ghCfg) && ghCfg.autoLoad !== false && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+          await loadFromGitHub(false);
+        }
+      })();
     });
   </script>
   <datalist id="standardRoomsDatalist">
