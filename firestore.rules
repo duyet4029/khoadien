@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function member() { return get(/databases/$(db)/documents/members/$(request.auth.uid)).data; }
+    function active() { return request.auth != null && exists(/databases/$(db)/documents/members/$(request.auth.uid)) && member().get('disabled', false) == false; }
+    function isAdmin() { return active() && member().role == 'admin'; }
+    function canEdit(t) { return isAdmin() || (active() && t in member().get('edit', [])); }
+    function validType(t) { return t in ['plan', 'classes', 'teachers', 'modules', 'curriculum', 'exams', 'settings']; }
+
+    match /members/{uid} {
+      allow read: if active() && (isAdmin() || request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+    match /data/{id} {
+      allow read: if active();
+      allow create: if validType(request.resource.data.type) && canEdit(request.resource.data.type);
+      allow update: if validType(request.resource.data.type) && request.resource.data.type == resource.data.type && canEdit(resource.data.type);
+      allow delete: if canEdit(resource.data.type);
+    }
+  }
+}

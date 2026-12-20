@@ -1,0 +1,303 @@
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #f1f5f9;
+    color: #0f172a;
+  }
+
+  /* Official TKB Sheet Styling (Times New Roman, matches Vietnamese College Form) */
+  .tkb-paper {
+    font-family: 'Times New Roman', Times, serif;
+    background: #ffffff;
+    color: #000000;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+    border: 1px solid #cbd5e1;
+    padding: 28px 32px;
+    margin: 0 auto 24px auto;
+    max-width: 1120px;
+  }
+  .tkb-paper table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .tkb-paper th,
+  .tkb-paper td {
+    border: 1px solid #000000;
+    padding: 5px 6px;
+    vertical-align: middle;
+  }
+  .tkb-paper th {
+    font-weight: 700;
+    text-align: center;
+    background-color: #f8fafc;
+  }
+
+  /* Custom Scrollbars */
+  .custom-scroll::-webkit-scrollbar {
+    height: 8px;
+    width: 8px;
+  }
+  .custom-scroll::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 4px;
+  }
+  .custom-scroll::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+  }
+  .custom-scroll::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+
+  /* Sticky table headers/columns for Master Gantt */
+  .gantt-table {
+    width: max-content;
+    min-width: 100%;
+  }
+  .gantt-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .gantt-table th.sticky-col {
+    position: sticky;
+    left: 0;
+    top: 0;
+    z-index: 30;
+    box-shadow: 2px 0 4px rgba(15, 23, 42, 0.08);
+  }
+  .gantt-table td.sticky-col {
+    position: sticky;
+    left: 0;
+    z-index: 15;
+    box-shadow: 2px 0 4px rgba(15, 23, 42, 0.06);
+  }
+  .gantt-drop-hover {
+    background-color: #dbeafe !important;
+    outline: 2px dashed #2563eb;
+    outline-offset: -2px;
+  }
+  .gantt-drag-pill {
+    cursor: grab;
+    user-select: none;
+  }
+  .gantt-drag-pill:active {
+    cursor: grabbing;
+    opacity: 0.75;
+  }
+
+  /* Toast animation */
+  @keyframes slideIn {
+    from { transform: translateY(16px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .toast-anim {
+    animation: slideIn 0.22s ease-out;
+  }
+
+  /* 90-degree vertical headers & 2D Frozen Panes for Competency Matrix */
+  .matrix-table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .matrix-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background-color: #f1f5f9;
+    border-bottom: 2px solid #cbd5e1;
+    border-right: 1px solid #cbd5e1;
+    box-shadow: 0 2px 4px -2px rgba(15, 23, 42, 0.14);
+  }
+  .matrix-table thead th.matrix-sticky-corner {
+    position: sticky;
+    top: 0;
+    left: 0;
+    z-index: 35;
+    background-color: #e2e8f0;
+    border-right: 2px solid #94a3b8;
+    border-bottom: 2px solid #cbd5e1;
+    box-shadow: 2px 2px 5px -2px rgba(15, 23, 42, 0.22);
+  }
+  .matrix-table tbody td {
+    border-bottom: 1px solid #e2e8f0;
+    border-right: 1px solid #e2e8f0;
+  }
+  .matrix-table tbody td.matrix-sticky-teacher {
+    position: sticky;
+    left: 0;
+    z-index: 15;
+    background-color: #ffffff;
+    border-right: 2px solid #cbd5e1;
+    box-shadow: 2px 0 4px -2px rgba(15, 23, 42, 0.14);
+  }
+  .matrix-table tbody tr:hover td {
+    background-color: #f8fafc;
+  }
+  .matrix-table tbody tr:hover td.matrix-sticky-teacher {
+    background-color: #eff6ff;
+  }
+  .matrix-th-rot {
+    height: 155px;
+    vertical-align: bottom;
+    padding: 6px 3px !important;
+    min-width: 34px;
+    max-width: 38px;
+    width: 36px;
+  }
+  .matrix-th-rot .rot-inner {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-height: 142px;
+    display: inline-block;
+    line-height: 1.15;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: left;
+  }
+  .exams-sticky-table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .exams-sticky-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    background-color: #f1f5f9;
+  }
+
+  /* Official Faculty Plan Print Form (matches KH Bố trí giảng dạy PDF) */
+  .plan-print-paper {
+    font-family: 'Times New Roman', Times, serif;
+    background: #ffffff;
+    color: #000000;
+    padding: 8px;
+  }
+  .plan-print-paper table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9px;
+    table-layout: auto;
+  }
+  .plan-print-paper th,
+  .plan-print-paper td {
+    border: 1px solid #000000;
+    padding: 2px 3px;
+    vertical-align: middle;
+  }
+  .plan-print-paper th {
+    font-weight: 700;
+    text-align: center;
+    background-color: #f1f5f9;
+  }
+  .plan-print-paper .cls-sum-row td {
+    background-color: #e2e8f0;
+    font-weight: 700;
+  }
+  /* Custom Vietnamese Monday-first Date Picker (dd/mm/yyyy) */
+  #vnDatePickerPopover {
+    position: fixed;
+    z-index: 9999;
+    width: 288px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+    padding: 10px;
+    font-size: 12px;
+    user-select: none;
+  }
+  .vndp-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    text-align: center;
+  }
+  .vndp-day {
+    height: 34px;
+    border-radius: 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.12s;
+    border: 1px solid transparent;
+  }
+  .vndp-day:hover { background: #f1f5f9; border-color: #94a3b8; }
+  .vndp-day.is-study-S { background: #dbeafe; color: #1e40af; font-weight: 700; }
+  .vndp-day.is-study-C { background: #fef3c7; color: #92400e; font-weight: 700; }
+  .vndp-day.is-study-SC { background: #e0e7ff; color: #3730a3; font-weight: 700; }
+  .vndp-day.is-holiday { background: #ffe4e6; color: #be123c; font-weight: 700; }
+  .vndp-day.is-selected { border: 2px solid #2563eb !important; box-shadow: 0 0 0 1px #93c5fd; }
+  .vndp-day.is-muted { opacity: 0.35; }
+
+  #planPrintContainer {
+    display: none;
+  }
+
+  /* Print Styles - A4 Landscape Clean Output */
+  @media print {
+    body.printing-plan #tab-tkb,
+    body.printing-plan .tkb-paper {
+      display: none !important;
+    }
+    body.printing-plan #planPrintContainer {
+      display: block !important;
+    }
+    body.printing-exams #tab-tkb,
+    body.printing-exams .tkb-paper,
+    body.printing-exams #planPrintContainer {
+      display: none !important;
+    }
+    body.printing-exams #examsPrintContainer {
+      display: block !important;
+    }
+    body.printing-exams #examsPrintContainer th,
+    body.printing-exams #examsPrintContainer .exam-cls-row td {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    body.printing-plan .plan-print-paper th,
+    body.printing-plan .plan-print-paper .cls-sum-row td {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    @page {
+      size: A4 landscape;
+      margin: 10mm 12mm;
+    }
+    body {
+      background: #ffffff !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    .no-print {
+      display: none !important;
+    }
+    .print-only-container {
+      display: block !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    .tkb-paper {
+      box-shadow: none !important;
+      border: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      max-width: 100% !important;
+      page-break-after: always;
+    }
+    .tkb-paper:last-child {
+      page-break-after: auto;
+    }
+    .tkb-paper th {
+      background-color: #ffffff !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  }

@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kế Hoạch Giảng Dạy &amp; Thời Khóa Biểu Khoa - CĐ Việt Hàn Quảng Ninh</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css?v=20261219" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP HEADER BAR (COMPACT FOR MAX CONTENT VIEWPORT) -->
+  <header class="no-print bg-slate-900 text-white shadow-sm sticky top-0 z-40">
+    <div class="max-w-[1800px] mx-auto px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 rounded-md bg-blue-600 flex items-center justify-center shrink-0">
+          <i data-lucide="calendar-clock" class="w-4 h-4 text-white"></i>
+        </div>
+        <div class="min-w-0 flex items-baseline gap-2">
+          <h1 class="text-xs sm:text-sm font-bold tracking-tight truncate" id="headerTitle">Kế Hoạch Giảng Dạy &amp; TKB Khoa</h1>
+          <span class="hidden xl:inline text-[11px] text-slate-400 truncate" id="headerSubtitle">Khoa Điện - Điện tử • CĐ Việt - Hàn QN</span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <div class="inline-flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-md px-1.5 py-0.5">
+          <i data-lucide="calendar-range" class="w-3.5 h-3.5 text-blue-400 shrink-0"></i>
+          <select id="selectActiveTerm" title="Chọn Học kỳ / Năm học" class="bg-slate-800 text-white text-xs font-medium outline-none cursor-pointer max-w-[165px]"></select>
+          <button id="btnAddTerm" title="Thêm Học kỳ / Năm học mới" class="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-blue-600 text-white text-[10px] font-bold transition">+ Kỳ</button>
+        </div>
+        <button id="btnOpenAutoSchedule" title="Xếp lịch thông minh" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-xs font-medium transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Xếp lịch</span>
+        </button>
+        <button id="btnExportExcel" title="Xuất Excel Kế hoạch giảng dạy" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-xs font-medium transition">
+          <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Excel</span>
+        </button>
+        <button id="btnQuickPrint" title="In Thời khóa biểu (A4)" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-xs font-medium transition">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">In TKB</span>
+        </button>
+        <div class="h-4 w-px bg-slate-700 hidden sm:block"></div>
+        <!-- Undo / Redo -->
+        <div class="inline-flex items-center bg-slate-800 border border-slate-700 rounded-md overflow-hidden">
+          <button id="btnUndo" onclick="performUndo()" disabled title="Hoàn tác (Ctrl+Z)" class="px-1.5 py-1 hover:bg-slate-700 text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed transition">
+            <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+          </button>
+          <div class="w-px h-3.5 bg-slate-700"></div>
+          <button id="btnRedo" onclick="performRedo()" disabled title="Làm lại (Ctrl+Y)" class="px-1.5 py-1 hover:bg-slate-700 text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed transition">
+            <i data-lucide="redo-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- GitHub Online Sync -->
+        <div class="inline-flex items-center bg-slate-800 border border-slate-700 rounded-md overflow-hidden">
+          <button id="btnGithubConfig" onclick="openGitHubConfigModal()" title="Cấu hình đồng bộ GitHub Online &amp; JSON Offline" class="inline-flex items-center gap-1 px-2 py-1 hover:bg-slate-700 text-xs font-semibold text-slate-100 transition">
+            <span id="githubStatusDot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+            <span id="githubStatusText">GitHub</span>
+          </button>
+          <div class="w-px h-3.5 bg-slate-700"></div>
+          <button id="btnGithubPull" onclick="loadFromGitHub(true)" title="Tải Database mới nhất từ GitHub Online" class="px-1.5 py-1 hover:bg-blue-600 text-sky-300 hover:text-white transition">
+            <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+          </button>
+          <div class="w-px h-3.5 bg-slate-700"></div>
+          <button id="btnGithubPush" onclick="saveToGitHub()" title="Lưu Database hiện tại lên GitHub Online" class="px-1.5 py-1 hover:bg-emerald-600 text-emerald-300 hover:text-white transition">
+            <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- Version History -->
+        <button id="btnVersionHistory" onclick="openVersionHistoryModal()" title="Lịch sử phiên bản Offline &amp; GitHub Online" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-amber-300 transition border border-slate-700">
+          <i data-lucide="history" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Phiên bản</span>
+        </button>
+
+        <input type="file" id="inputImportJson" accept=".json" class="hidden" />
+      </div>
+    </div>
+
+    <!-- SLIM NAVIGATION TABS -->
+    <div class="bg-slate-800 border-t border-slate-700/80">
+      <div class="max-w-[1800px] mx-auto px-3 flex overflow-x-auto custom-scroll gap-0.5">
+        <button data-tab="plan" class="nav-tab px-3 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap flex items-center gap-1.5 transition">
+          <i data-lucide="gantt-chart" class="w-3.5 h-3.5"></i> Kế hoạch Khoa
+        </button>
+        <button data-tab="tkb" class="nav-tab px-3 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap flex items-center gap-1.5 transition">
+          <i data-lucide="table-2" class="w-3.5 h-3.5"></i> TKB &amp; In
+        </button>
+        <button data-tab="exams" class="nav-tab px-3 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap flex items-center gap-1.5 transition">
+          <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> Coi, chấm thi
+        </button>
+        <button data-tab="teachers" class="nav-tab px-3 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap flex items-center gap-1.5 transition">
+          <i data-lucide="users" class="w-3.5 h-3.5"></i> GV &amp; Quỹ giờ
+        </button>
+        <button data-tab="curriculum" class="nav-tab px-3 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap flex items-center gap-1.5 transition">
+          <i data-lucide="book-open-check" class="w-3.5 h-3.5"></i> CT Đào tạo
+        </button>
+        <button data-tab="matrix" class="nav-tab px-3 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap flex items-center gap-1.5 transition">
+          <i data-lucide="grid-3x3" class="w-3.5 h-3.5"></i> Ma trận CM
+        </button>
+        <button data-tab="catalog" class="nav-tab px-3 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap flex items-center gap-1.5 transition">
+          <i data-lucide="settings-2" class="w-3.5 h-3.5"></i> Danh mục &amp; Lễ
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-[1800px] w-full mx-auto px-3 py-2 space-y-2.5">
+
+    <!-- DATABASE LOAD BANNER (shown when schema is empty / no DB file loaded) -->
+    <div id="dbEmptyBanner" class="no-print hidden bg-amber-50 border-2 border-amber-300 text-amber-950 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <i data-lucide="database-zap" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="font-bold text-sm">Chưa có dữ liệu Database — Chương trình đang ở chế độ khung dữ liệu trống</div>
+          <div class="text-xs text-amber-800 mt-0.5">Hãy bấm <strong>Cấu hình GitHub / Nạp JSON</strong> để đồng bộ dữ liệu Online từ GitHub hoặc nạp tệp <code>database_khoa_dien_dien_tu.json</code> offline.</div>
+        </div>
+      </div>
+      <button id="btnBannerLoadDb" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+        <i data-lucide="cloud-download" class="w-4 h-4"></i> Cấu hình GitHub / Nạp JSON
+      </button>
+    </div>
+
+    <!-- KPI & VALIDATION STRIP -->
+    <section class="no-print grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+          <i data-lucide="clock" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-xs text-slate-500 font-medium">Tổng giờ giảng dạy (Kỳ)</div>
+          <div class="text-lg font-bold text-slate-900" id="kpiTotalHours">0 giờ</div>
+          <div class="text-[11px] text-slate-500 truncate" id="kpiHoursBreakdown">CĐ: 0h • TC: 0h</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+          <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-xs text-slate-500 font-medium">Quy mô Khoa</div>
+          <div class="text-lg font-bold text-slate-900" id="kpiScale">0 lớp • 0 GV</div>
+          <div class="text-[11px] text-slate-500 truncate" id="kpiModulesCount">0 môn/mô đun • 0 phân công</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+          <i data-lucide="calendar-off" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-xs text-slate-500 font-medium">Quy định Giờ &amp; Nghỉ</div>
+          <div class="text-sm font-bold text-slate-900">CĐ 5h • TC 4h • Max 10h/ngày</div>
+          <div class="text-[11px] text-slate-500 truncate" id="kpiHolidayCount">Nghỉ T7, CN &amp; 0 ngày Lễ</div>
+        </div>
+      </div>
+
+      <button id="btnOpenConflicts" class="bg-white rounded-xl p-3.5 border shadow-sm flex items-center gap-3 text-left transition hover:shadow-md" data-status="ok">
+        <div id="kpiStatusIconWrap" class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-xs text-slate-500 font-medium">Kiểm tra Lỗi &amp; Quá 10h/ngày</div>
+          <div class="text-lg font-bold text-emerald-700" id="kpiConflictTitle">Hợp lệ (0 lỗi)</div>
+          <div class="text-[11px] text-slate-500 truncate" id="kpiConflictSub">Bấm để xem chi tiết kiểm tra</div>
+        </div>
+      </button>
+    </section>
+
+    <!-- ERROR BANNER (visible only when errors > 0) -->
+    <div id="errorBanner" class="no-print hidden bg-red-50 border border-red-300 text-red-900 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 text-sm">
+        <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600 shrink-0"></i>
+        <span id="errorBannerText" class="font-medium">Phát hiện lỗi trùng lịch hoặc giáo viên dạy quá 10 giờ/ngày!</span>
+      </div>
+      <button id="btnBannerInspect" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition">
+        Xem &amp; xử lý lỗi
+      </button>
+    </div>
+
+    <!-- ================= TAB 1: MASTER TEACHING PLAN (WEEKLY GANTT) ================= -->
+    <section id="tab-plan" class="tab-panel no-print space-y-3">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filterPlanClass" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+              <option value="">Tất cả các lớp</option>
+            </select>
+            <select id="filterPlanTeacherType" class="px-2.5 py-1.5 rounded-lg border border-indigo-300 text-xs sm:text-sm bg-indigo-50/50 text-indigo-900 font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
+              <option value="all">Form: Toàn Khoa (KHGD)</option>
+              <option value="kiem_chuc">Form: GV Kiêm chức</option>
+              <option value="co_huu">Form: GV Cơ hữu (Khoa)</option>
+            </select>
+            <select id="filterPlanTeacher" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+              <option value="">Tất cả giáo viên</option>
+            </select>
+            <select id="filterPlanLevel" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+              <option value="">CĐ &amp; TC</option>
+              <option value="CD">Cao đẳng (5h/buổi)</option>
+              <option value="TC">Trung cấp (4h/buổi)</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnSyncCtdtToPlan" title="Tự động lấy các môn học kỳ này từ CTĐT (chưa tích Đã học / Chưa học) đưa vào Kế hoạch" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition shadow-sm">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ môn từ CTĐT
+            </button>
+            <button type="button" onclick="openCarryProgressModal()" class="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-emerald-600 text-emerald-700 text-xs font-semibold">Sao chép tiến độ</button>
+<button type="button" onclick="saveActiveTermFile()" class="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-emerald-600 text-emerald-700 text-xs font-semibold">Lưu riêng kỳ này</button>
+<button type="button" onclick="openTcOddHoursModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-cyan-600 text-cyan-700 text-xs font-semibold">Kiểm tra giờ lẻ</button>
+<button id="btnAutoChainTc" title="Tự động gối các môn học kế tiếp vào buổi lẻ (1h/2h/3h) cho các lớp Trung cấp (4h/buổi)" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-medium transition shadow-sm">
+              <i data-lucide="link-2" class="w-3.5 h-3.5"></i> Gối môn TC (4h)
+            </button>
+            <button id="btnExportPlanExcel" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition shadow-sm">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Xuất Excel KHGD
+            </button>
+            <button id="btnExportPlanKiemChucExcel" title="Xuất Excel mẫu KHGD Kiêm chức" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium transition shadow-sm">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Xuất Excel Kiêm chức
+            </button>
+            <button id="btnPrintPlanForm" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-medium transition shadow-sm">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> In Form A4
+            </button>
+            <button id="btnAddAssignment" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition shadow-sm">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm phân công
+            </button>
+          </div>
+        </div>
+        <!-- Khung thời gian Học kỳ (Ngày đầu kỳ - Ngày cuối kỳ) ngay tại Kế hoạch Khoa -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-slate-700 inline-flex items-center gap-1">
+              <i data-lucide="calendar-range" class="w-3.5 h-3.5 text-blue-600"></i> Thời gian kỳ:
+            </span>
+            <div class="inline-flex items-center gap-1">
+              <label for="planStartDate" class="text-[11px] font-semibold text-slate-600">Đầu kỳ</label>
+              <div class="relative inline-flex items-center">
+                <input type="text" id="planStartDate" placeholder="dd/mm/yyyy" class="w-28 px-2 py-1 pr-6 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500 outline-none" />
+                <button type="button" onclick="openVnDatePicker(document.getElementById('planStartDate'), {})" class="absolute right-1.5 text-slate-400 hover:text-blue-600" title="Chọn ngày đầu kỳ"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+            <span class="text-slate-400 font-bold">→</span>
+            <div class="inline-flex items-center gap-1">
+              <label for="planEndDate" class="text-[11px] font-semibold text-slate-600">Cuối kỳ</label>
+              <div class="relative inline-flex items-center">
+                <input type="text" id="planEndDate" placeholder="dd/mm/yyyy" class="w-28 px-2 py-1 pr-6 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500 outline-none" />
+                <button type="button" onclick="openVnDatePicker(document.getElementById('planEndDate'), {})" class="absolute right-1.5 text-slate-400 hover:text-blue-600" title="Chọn ngày cuối kỳ"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+            <span id="planTermWeeksBadge" class="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-800 font-bold text-[11px]"></span>
+            <button type="button" id="btnApplyPlanDates" onclick="applyPlanDateRange()" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold shadow-xs transition">Áp dụng kỳ</button>
+          </div>
+          <div class="flex items-center gap-1 text-[11px]">
+            <button type="button" onclick="scrollMasterPlan('start')" class="px-2 py-0.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 font-semibold text-slate-700">⏮ Đầu kỳ</button>
+            <button type="button" onclick="scrollMasterPlan(-320)" class="px-2 py-0.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 font-semibold text-slate-700">◀ Trượt trái</button>
+            <button type="button" onclick="scrollMasterPlan(320)" class="px-2 py-0.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 font-semibold text-slate-700">Trượt phải ▶</button>
+            <button type="button" onclick="scrollMasterPlan('end')" class="px-2 py-0.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 font-semibold text-slate-700">Cuối kỳ ⏭</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-[11px] text-slate-600">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-blue-100 border border-blue-400 inline-block"></span> Ca Sáng (S)</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-amber-100 border border-amber-400 inline-block"></span> Ca Chiều (C)</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-red-100 border border-red-400 inline-block"></span> Trùng / Quá 10h</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-violet-600 inline-block"></span> Có ghi chú tuần</span>
+            <span class="text-indigo-700 font-medium">💡 Kéo thả để trượt tuần • Kích chuột phải vào ô Tuần của môn để thêm/sửa ghi chú</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-auto max-h-[72vh] custom-scroll relative" id="masterPlanContainer">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- PRINT-ONLY CONTAINER FOR FACULTY PLAN (FORM KH BỐ TRÍ GIẢNG DẠY) -->
+    <div id="planPrintContainer" class="print-only-container"></div>
+
+    <!-- ================= TAB 2: PRINTABLE TKB ================= -->
+    <section id="tab-tkb" class="tab-panel hidden space-y-4">
+      <div class="no-print bg-white rounded-xl border border-slate-200 shadow-sm p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden bg-slate-50 p-0.5">
+            <button id="tkbModeClass" class="px-3 py-1 rounded-md text-xs sm:text-sm font-medium transition bg-blue-600 text-white">TKB theo Lớp (Mẫu chuẩn)</button>
+            <button id="tkbModeTeacher" class="px-3 py-1 rounded-md text-xs sm:text-sm font-medium transition text-slate-700 hover:bg-slate-200">TKB theo Giáo viên</button>
+          </div>
+          <select id="tkbSelectEntity" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none min-w-[240px]">
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnExportTkbExcel" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium transition shadow-sm">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel TKB (Kẻ bảng)
+          </button>
+          <button id="btnPrintTkbNow" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium transition shadow-sm">
+            <i data-lucide="printer" class="w-4 h-4"></i> In Thời khóa biểu (A4 Ngang)
+          </button>
+        </div>
+      </div>
+
+      <div id="tkbPreviewContainer" class="print-only-container">
+        <!-- Rendered official Vietnamese TKB sheets -->
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: TEACHERS & WORKLOAD ================= -->
+    <section id="tab-teachers" class="tab-panel no-print hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterTeacherTabType" class="px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50/50 text-indigo-900 text-xs sm:text-sm font-semibold outline-none">
+            <option value="co_huu">Giáo viên Cơ hữu (Khoa Điện - Điện tử)</option>
+            <option value="kiem_chuc">Giáo viên Kiêm chức</option>
+            <option value="all">Tất cả giáo viên</option>
+          </select>
+          <span class="text-xs text-slate-500">Tổng hợp giờ giảng, quy đổi, giảm trừ theo Mẫu số 02 (TH KH GV)</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnExportThKhGvExcel" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium transition shadow-sm">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel TH KH GV (Mẫu 02)
+          </button>
+          <button id="btnPrintThKhGvForm" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs sm:text-sm font-medium transition shadow-sm">
+            <i data-lucide="printer" class="w-4 h-4"></i> In TH KH GV (A4 Ngang)
+          </button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <!-- Teacher Workload Table -->
+        <div class="xl:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="bar-chart-3" class="w-4 h-4 text-blue-600"></i> Tổng hợp Giờ giảng theo Giáo viên
+            </h2>
+            <span class="text-xs text-slate-500">Bấm vào tên GV để xem lịch từng ngày</span>
+          </div>
+          <div class="overflow-x-auto custom-scroll flex-1">
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2.5 font-semibold">Giáo viên</th>
+                  <th class="px-3 py-2.5 font-semibold text-right">Định mức</th>
+                  <th class="px-3 py-2.5 font-semibold text-right">Tổng giờ</th>
+                  <th class="px-3 py-2.5 font-semibold text-center">Tiến độ</th>
+                  <th class="px-3 py-2.5 font-semibold text-right">Số ngày</th>
+                  <th class="px-3 py-2.5 font-semibold text-center">Max/ngày</th>
+                </tr>
+              </thead>
+              <tbody id="teacherWorkloadTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Chart.js Workload Bar Chart -->
+        <div class="xl:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col">
+          <h2 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-indigo-600"></i> Biểu đồ Cân bằng Tải Giảng dạy
+          </h2>
+          <div class="relative h-72 w-full">
+            <canvas id="workloadChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Teacher Schedule Inspector (Check <= 10h/day visually) -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="calendar-days" class="w-4 h-4 text-blue-600"></i> Chi tiết Lịch giảng theo ngày (Kiểm soát tối đa 10 giờ/ngày)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Hiển thị chi tiết Ca Sáng (S) + Ca Chiều (C) từng ngày. Ô màu đỏ báo hiệu vượt quá 10 giờ/ngày hoặc trùng ca.</p>
+          </div>
+          <select id="selectTeacherDaily" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none min-w-[220px]">
+          </select>
+        </div>
+        <div id="teacherDailyGrid" class="overflow-x-auto custom-scroll"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB: CURRICULUM (CHƯƠNG TRÌNH ĐÀO TẠO) ================= -->
+    <section id="tab-curriculum" class="tab-panel no-print hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterCurMajor" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white">
+            <option value="">Tất cả 4 Nghề</option>
+            <option value="DCN">Nghề Điện công nghiệp (ĐCN)</option>
+            <option value="DTCN">Nghề Điện tử công nghiệp (ĐTCN)</option>
+            <option value="CDT">Nghề Cơ điện tử (CĐT)</option>
+            <option value="DDD">Nghề Điện dân dụng (ĐDD)</option>
+          </select>
+          <select id="filterCurLevel" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white">
+            <option value="">Cả CĐ &amp; TC</option>
+            <option value="CD">Hệ Cao đẳng (CĐ)</option>
+            <option value="TC">Hệ Trung cấp (TC)</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnAddCurriculum" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium shadow-sm">
+            <i data-lucide="plus" class="w-4 h-4"></i> Tạo Chương trình đào tạo mới
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Left: List of Curriculums -->
+        <div class="lg:col-span-4 space-y-2.5" id="curriculumListContainer"></div>
+
+        <!-- Right: Selected Curriculum Details + Applied Classes -->
+        <div class="lg:col-span-8 space-y-4" id="curriculumDetailContainer"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: COMPETENCY MATRIX ================= -->
+    <section id="tab-matrix" class="tab-panel no-print hidden space-y-2">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <h2 class="text-xs sm:text-sm font-bold text-slate-800">Ma trận Phân công Chuyên môn</h2>
+          <span class="hidden md:inline text-[11px] text-slate-500">• Đã đóng băng cố định cột Giáo viên &amp; dòng tên Môn học khi cuộn ngang/dọc</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="text" id="searchMatrix" placeholder="Tìm nhanh môn hoặc giáo viên..." class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-blue-500 w-56" />
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm max-h-[calc(100vh-145px)] overflow-auto custom-scroll relative" id="matrixContainer"></div>
+    </section>
+
+    <!-- ================= TAB EXAMS: KẾ HOẠCH COI, CHẤM THI ================= -->
+    <section id="tab-exams" class="tab-panel no-print hidden space-y-2.5">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="clipboard-check" class="w-4 h-4 text-blue-600 shrink-0"></i>
+            <h2 class="text-sm font-bold text-slate-900">Kế hoạch Coi, Chấm thi theo Tháng</h2>
+            <span class="hidden lg:inline text-[11px] text-slate-500">• Kết thúc MH/MĐ, Thi lại &amp; Thi tốt nghiệp</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="syncExamsFromPlan()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Lấy từ KHGD
+            </button>
+            <button onclick="openExamModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm lịch thi
+            </button>
+            <button onclick="exportExamsExcel()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Xuất Excel
+            </button>
+            <button onclick="printExamsPlan()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold shadow-sm transition">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> In KH thi
+            </button>
+          </div>
+        </div>
+
+        <!-- Month Pill Bar -->
+        <div class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-100" id="examMonthTabs"></div>
+
+        <!-- Filters Row -->
+        <div class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-100">
+          <select id="examFilterCategory" onchange="renderExamsTab()" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700">
+            <option value="">Tất cả đợt thi</option>
+            <option value="ket_thuc">Thi kết thúc MH/MĐ</option>
+            <option value="thi_lai">Thi lại</option>
+            <option value="tn_lt">Thi TN Lý thuyết</option>
+            <option value="tn_th">Thi TN Thực hành</option>
+          </select>
+          <select id="examFilterClass" onchange="renderExamsTab()" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700">
+            <option value="">Tất cả các lớp</option>
+          </select>
+          <select id="examFilterTeacher" onchange="renderExamsTab()" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700">
+            <option value="">Tất cả giáo viên</option>
+          </select>
+          <select id="examFilterType" onchange="renderExamsTab()" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700">
+            <option value="">Tất cả hình thức</option>
+            <option value="tich_hop">Tích hợp (4h)</option>
+            <option value="ly_thuyet">Lý thuyết (2h)</option>
+            <option value="thuc_hanh">Thực hành (4h)</option>
+          </select>
+          <input type="text" id="examSearchInput" oninput="renderExamsTab()" placeholder="Tìm môn, phòng, ghi chú..." class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs w-44 outline-none focus:ring-2 focus:ring-blue-500" />
+          <button onclick="document.getElementById('examPrintMetaBox').classList.toggle('hidden')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-medium transition" title="Cấu hình tiêu đề in Kế hoạch thi">
+            ⚙ Tiêu đề in
+          </button>
+          <button onclick="syncTeacherDefaultRoomsToPlan()" title="Điền tự động phòng mặc định theo từng giáo viên vào Kế hoạch giảng dạy & Kế hoạch thi" class="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold transition">
+            <i data-lucide="door-open" class="w-3.5 h-3.5"></i> Đồng bộ phòng GV
+          </button>
+        </div>
+
+        <!-- Collapsible Print Header Config -->
+        <div id="examPrintMetaBox" class="hidden grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Tiêu đề in Kế hoạch thi</label>
+            <input type="text" id="examPlanTitleInput" onchange="updateExamPrintMeta()" placeholder="KẾ HOẠCH TỔ CHỨC THI KẾT THÚC MÔN HỌC/MÔ-ĐUN THÁNG ... NĂM ..." class="w-full px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Dòng kèm theo (in nghiêng dưới tiêu đề)</label>
+            <input type="text" id="examPlanRefInput" onchange="updateExamPrintMeta()" placeholder="(Kèm theo Kế hoạch số ....../KH-VHQN ngày ... tháng ... năm ... của Trường Cao đẳng Việt - Hàn Quảng Ninh)" class="w-full px-2.5 py-1 rounded-lg border border-slate-300 text-xs italic text-slate-700" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Cross-check Conflicts Summary Box -->
+      <div id="examCrossCheckBox"></div>
+
+      <!-- Main Exam Schedule Table (Matching Official Form, Scrollable with Sticky Header) -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm max-h-[calc(100vh-270px)] overflow-auto custom-scroll">
+        <table class="exams-sticky-table w-full text-xs" id="examsMainTable">
+          <thead class="bg-slate-100 text-slate-800 border-b border-slate-300">
+            <tr>
+              <th rowspan="2" class="px-2 py-2 text-center border border-slate-300 w-10">TT</th>
+              <th rowspan="2" class="px-3 py-2 text-center border border-slate-300 min-w-[200px]">MH/MĐ</th>
+              <th rowspan="2" class="px-2 py-2 text-center border border-slate-300 w-14">Số<br/>HSSV</th>
+              <th rowspan="2" class="px-2 py-2 text-center border border-slate-300 w-28">Thời gian</th>
+              <th rowspan="2" class="px-2 py-2 text-center border border-slate-300 w-20">Địa điểm<br/>thi</th>
+              <th rowspan="2" class="px-2 py-2 text-center border border-slate-300 w-20">Hình<br/>thức thi</th>
+              <th colspan="2" class="px-2 py-1.5 text-center border border-slate-300">Biên soạn đề thi</th>
+              <th rowspan="2" class="px-2 py-2 text-center border border-slate-300 w-14">Số giờ<br/>coi thi</th>
+              <th rowspan="2" class="px-2 py-2 text-center border border-slate-300 w-36">GV coi thi</th>
+              <th rowspan="2" class="px-2 py-2 text-center border border-slate-300 w-36">GV chấm thi</th>
+              <th rowspan="2" class="px-2 py-2 text-center border border-slate-300 min-w-[110px]">Ghi<br/>chú</th>
+              <th rowspan="2" class="px-2 py-2 text-center border border-slate-300 w-20">Thao tác</th>
+            </tr>
+            <tr>
+              <th class="px-2 py-1.5 text-center border border-slate-300 w-12">Số<br/>lượng</th>
+              <th class="px-2 py-1.5 text-center border border-slate-300 w-40">Giáo viên soạn đề</th>
+            </tr>
+          </thead>
+          <tbody id="examsTableTbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Teacher Proctoring Hours Summary -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-2">
+        <h3 class="text-sm font-bold text-slate-800">Tổng hợp giờ coi thi &amp; số môn chấm thi theo Giáo viên</h3>
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr>
+                <th class="px-3 py-2">Giáo viên</th>
+                <th class="px-3 py-2 text-center">Số buổi coi thi</th>
+                <th class="px-3 py-2 text-center">Tổng giờ coi thi</th>
+                <th class="px-3 py-2 text-center">Số môn ra đề</th>
+                <th class="px-3 py-2 text-center">Số môn chấm thi</th>
+              </tr>
+            </thead>
+            <tbody id="examTeacherSummaryTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <div id="examsPrintContainer" class="hidden print-only-container"></div>
+
+    <!-- ================= TAB 5: CATALOG & HOLIDAYS ================= -->
+    <section id="tab-catalog" class="tab-panel no-print hidden space-y-4">
+      <div class="flex flex-wrap gap-2">
+        <button data-subtab="classes" class="sub-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">Lớp học (CĐ/TC)</button>
+        <button data-subtab="teachers" class="sub-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">Giáo viên</button>
+        <button data-subtab="modules" class="sub-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">Môn học / Mô đun</button>
+        <button data-subtab="holidays" class="sub-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">Ngày lễ &amp; Cấu hình</button>
+      </div>
+
+      <!-- Subtab: Classes -->
+      <div id="subtab-classes" class="subtab-panel bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-slate-800">Danh sách Lớp học (CĐ: 5h/buổi • TC: 4h/buổi)</h3>
+          <button id="btnAddClass" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">
+            <i data-lucide="plus" class="w-4 h-4"></i> Thêm lớp mới
+          </button>
+        </div>
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-xs sm:text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr>
+                <th class="px-3 py-2">Mã lớp</th>
+                <th class="px-3 py-2">Tên đầy đủ (in TKB)</th>
+                <th class="px-3 py-2 text-center">Hệ đào tạo</th>
+                <th class="px-3 py-2 text-center">Nghề</th>
+                <th class="px-3 py-2 text-center">Giờ/buổi</th>
+                <th class="px-3 py-2 text-center">Sĩ số (HS/SV)</th>
+                <th class="px-3 py-2">GV chủ nhiệm</th>
+                <th class="px-3 py-2">Chương trình đào tạo (1 CT/lớp)</th>
+                <th class="px-3 py-2 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="catalogClassesTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Subtab: Teachers -->
+      <div id="subtab-teachers" class="subtab-panel hidden bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-slate-800">Danh sách Giáo viên Khoa</h3>
+          <div class="flex items-center gap-2">
+            <button id="btnBulkAddTeacher" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">
+              <i data-lucide="list-plus" class="w-4 h-4"></i> Nhập nhanh danh sách GV
+            </button>
+            <button id="btnAddTeacher" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">
+              <i data-lucide="plus" class="w-4 h-4"></i> Thêm giáo viên
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-xs sm:text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr>
+                <th class="px-3 py-2">Họ và tên</th>
+                <th class="px-3 py-2">Phân loại (Cơ hữu / Kiêm chức)</th>
+                <th class="px-3 py-2">Chức vụ / Học vị</th>
+                <th class="px-3 py-2 text-right">Định mức giờ/kỳ</th>
+                <th class="px-3 py-2">Chủ nhiệm lớp</th>
+                <th class="px-3 py-2">Môn có thể dạy</th>
+                <th class="px-3 py-2 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="catalogTeachersTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Subtab: Modules -->
+      <div id="subtab-modules" class="subtab-panel hidden bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">Danh mục Môn học / Mô đun (Tự động đồng bộ từ Chương trình đào tạo)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Các môn tách phần (như Máy điện 1, 2) được gộp về tên chung. Có thể thêm môn học ngoài CTĐT và gán giáo viên giảng dạy đồng bộ với tab Giáo viên &amp; Ma trận.</p>
+          </div>
+          <button id="btnAddModule" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shadow-sm">
+            <i data-lucide="plus" class="w-4 h-4"></i> Thêm môn ngoài CTĐT
+          </button>
+        </div>
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-xs sm:text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr>
+                <th class="px-3 py-2 w-24">Mã</th>
+                <th class="px-3 py-2 min-w-[220px]">Tên môn học / mô đun &amp; Tổng giờ (CTĐT)</th>
+                <th class="px-3 py-2 min-w-[260px]">Giáo viên có thể dạy được (Đồng bộ)</th>
+                <th class="px-3 py-2 text-center w-24">Chia 2 ca TH</th>
+                <th class="px-3 py-2 w-32">Phòng mặc định</th>
+                <th class="px-3 py-2 text-right w-20">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="catalogModulesTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Subtab: Holidays & Settings -->
+      <div id="subtab-holidays" class="subtab-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800">Danh mục Ngày Lễ / Học Bù xuyên suốt các năm (áp dụng chung mọi kỳ)</h3>
+              <p class="text-[11px] text-slate-500">Dùng chung cho tất cả các học kỳ và tự quy đổi Dương lịch / Âm lịch theo từng năm: 01/01, Tết ÂL (27/12–05/01AL), 10/03AL, 30/04, 01/05, 27/07, 02/09, 20/11 (Học bù), 24/11.</p>
+            </div>
+          </div>
+
+          <!-- Auto-generate Solar & Lunar Holidays with customizable Tet checkboxes -->
+          <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-amber-950">Tùy tick ngày nghỉ Tết Nguyên Đán Âm lịch (mặc định 27/12–05/01 ÂL, tích thêm ngày nghỉ bù):</span>
+              <button type="button" id="btnAutoLunarHolidays" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold shadow-xs transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Đồng bộ bộ Ngày lễ chuẩn (mọi năm)
+              </button>
+            </div>
+              <div id="tetDaysTickWrap" class="flex flex-wrap gap-1.5">
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-amber-200 cursor-pointer"><input type="checkbox" class="tet-day-cb accent-amber-600" value="26-12" /><span>26/12</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-amber-300 cursor-pointer font-semibold"><input type="checkbox" class="tet-day-cb accent-amber-600" value="27-12" checked /><span>27/12</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-amber-300 cursor-pointer font-semibold"><input type="checkbox" class="tet-day-cb accent-amber-600" value="28-12" checked /><span>28/12</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-amber-300 cursor-pointer font-semibold"><input type="checkbox" class="tet-day-cb accent-amber-600" value="29-12" checked /><span>29/12</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-amber-200 cursor-pointer"><input type="checkbox" class="tet-day-cb accent-amber-600" value="30-12" /><span>30/12</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-300 cursor-pointer font-bold text-rose-800"><input type="checkbox" class="tet-day-cb accent-rose-600" value="1-1" checked /><span>01/01</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-300 cursor-pointer font-bold text-rose-800"><input type="checkbox" class="tet-day-cb accent-rose-600" value="2-1" checked /><span>02/01</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-300 cursor-pointer font-bold text-rose-800"><input type="checkbox" class="tet-day-cb accent-rose-600" value="3-1" checked /><span>03/01</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-amber-300 cursor-pointer font-semibold"><input type="checkbox" class="tet-day-cb accent-amber-600" value="4-1" checked /><span>04/01</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-amber-300 cursor-pointer font-semibold"><input type="checkbox" class="tet-day-cb accent-amber-600" value="5-1" checked /><span>05/01</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-amber-200 cursor-pointer"><input type="checkbox" class="tet-day-cb accent-amber-600" value="6-1" /><span>06/01</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-amber-200 cursor-pointer"><input type="checkbox" class="tet-day-cb accent-amber-600" value="7-1" /><span>07/01</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-amber-200 cursor-pointer"><input type="checkbox" class="tet-day-cb accent-amber-600" value="8-1" /><span>08/01</span></label>
+                <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-amber-200 cursor-pointer"><input type="checkbox" class="tet-day-cb accent-amber-600" value="9-1" /><span>09/01</span></label>
+              </div>
+          </div>
+
+          <form id="formAddHoliday" class="space-y-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select id="holCalType" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700">
+                <option value="solar">Dương lịch (Ngày/Tháng — mọi năm)</option>
+                <option value="lunar">Âm lịch (Ngày/Tháng AL — mọi năm)</option>
+              </select>
+              <div class="inline-flex items-center gap-1">
+                <input type="number" id="holDay" min="1" max="31" placeholder="Ngày" value="1" class="w-16 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-center" />
+                <span class="font-bold text-slate-400">/</span>
+                <input type="number" id="holMonth" min="1" max="12" placeholder="Tháng" value="1" class="w-16 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-center" />
+                <span id="holCalBadge" class="font-bold text-blue-700 text-[11px]">DL</span>
+              </div>
+              <select id="holNoteType" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700">
+                <option value="holiday">Ghi chú: Ngày Lễ</option>
+                <option value="makeup">Chỉ ghi chú: Học bù (như 20/11)</option>
+              </select>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <input type="text" id="holName" required placeholder="Tên ngày (VD: Ngày Văn Hóa Việt Nam hoặc Nghỉ bù Tết)" class="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm" />
+              <button type="submit" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Thêm ngày</button>
+            </div>
+          </form>
+          <div class="max-h-96 overflow-y-auto custom-scroll border border-slate-200 rounded-lg divide-y divide-slate-100" id="holidaysList"></div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <h3 class="text-sm font-bold text-slate-800">Thông tin Trường, Học kỳ, Chữ ký in TKB &amp; Tùy chọn cảnh báo</h3>
+          <form id="formSettings" class="space-y-3 text-xs sm:text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Tên Trường</label>
+                <input type="text" id="setSchool" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Tên Khoa</label>
+                <input type="text" id="setDept" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Học kỳ - Năm học</label>
+                <input type="text" id="setTerm" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Ngày bắt đầu học kỳ (Thứ 2 — dd/mm/yyyy)</label>
+                <div class="relative flex items-center">
+                  <input type="text" id="setStartDate" placeholder="dd/mm/yyyy" class="w-full px-2.5 py-1.5 pr-8 rounded-lg border border-slate-300 font-medium" />
+                  <button type="button" onclick="openVnDatePicker(document.getElementById('setStartDate'), {})" class="absolute right-2 text-slate-400 hover:text-blue-600"><i data-lucide="calendar" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Ngày cuối kỳ (dd/mm/yyyy — tự tính số tuần)</label>
+                <div class="relative flex items-center">
+                  <input type="text" id="setEndDate" placeholder="dd/mm/yyyy" class="w-full px-2.5 py-1.5 pr-8 rounded-lg border border-slate-300 font-medium" />
+                  <button type="button" onclick="openVnDatePicker(document.getElementById('setEndDate'), {})" class="absolute right-2 text-slate-400 hover:text-blue-600"><i data-lucide="calendar" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Số tuần hiển thị (Kế hoạch)</label>
+                <input type="number" id="setWeeks" min="1" max="52" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-medium text-slate-600 mb-1">Địa danh &amp; Ngày ký</label>
+                <input type="text" id="setSignDate" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+            </div>
+
+            <!-- Chữ ký 3 cột: cho phép sửa cả Đơn vị/Chức danh ký & Họ tên người ký -->
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="text-xs font-bold text-slate-700">Đơn vị / Chức danh &amp; Người ký (áp dụng cho in TKB, Kế hoạch, Lịch thi &amp; xuất Excel)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div class="space-y-1.5">
+                  <label class="block text-[11px] font-semibold text-slate-600">Cột 1 — Đơn vị / Chức danh</label>
+                  <textarea id="setSignCol1Title" rows="2" placeholder="KT. HIỆU TRƯỞNG&#10;PHÓ HIỆU TRƯỞNG" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs leading-snug"></textarea>
+                  <label class="block text-[11px] font-medium text-slate-500">Họ tên người ký (Cột 1)</label>
+                  <input type="text" id="setVicePrincipal" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+                </div>
+                <div class="space-y-1.5">
+                  <label class="block text-[11px] font-semibold text-slate-600">Cột 2 — Đơn vị / Chức danh</label>
+                  <textarea id="setSignCol2Title" rows="2" placeholder="PHÒNG CT - HSSV" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs leading-snug"></textarea>
+                  <label class="block text-[11px] font-medium text-slate-500">Họ tên người ký (Cột 2)</label>
+                  <input type="text" id="setTrainingDept" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+                </div>
+                <div class="space-y-1.5">
+                  <label class="block text-[11px] font-semibold text-slate-600">Cột 3 — Đơn vị / Chức danh</label>
+                  <textarea id="setSignCol3Title" rows="2" placeholder="KHOA ĐIỆN - ĐIỆN TỬ" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs leading-snug"></textarea>
+                  <label class="block text-[11px] font-medium text-slate-500">Họ tên người ký (Cột 3)</label>
+                  <input type="text" id="setDean" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Tùy chọn hiện/ẩn lỗi cảnh báo -->
+            <div class="p-3 rounded-xl bg-rose-50/60 border border-rose-200 space-y-2">
+              <div class="text-xs font-bold text-rose-900">Tùy chọn hiển thị cảnh báo / lỗi kiểm tra lịch</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-700">
+                <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="setShowErrOverload" class="accent-rose-600 w-3.5 h-3.5" checked /><span>Hiện lỗi Quá giờ/ngày (&gt; 10h/ngày)</span></label>
+                <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="setShowErrTeacherClash" class="accent-rose-600 w-3.5 h-3.5" checked /><span>Hiện lỗi Trùng giờ / trùng ca GV</span></label>
+                <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="setShowErrClassClash" class="accent-rose-600 w-3.5 h-3.5" checked /><span>Hiện lỗi Trùng lịch lớp học</span></label>
+                <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="setShowErrRoomClash" class="accent-amber-600 w-3.5 h-3.5" checked /><span>Hiện cảnh báo Trùng phòng học</span></label>
+                <label class="inline-flex items-center gap-2 cursor-pointer sm:col-span-2"><input type="checkbox" id="setShowErrCompetency" class="accent-amber-600 w-3.5 h-3.5" checked /><span>Hiện cảnh báo GV chưa tích chuyên môn</span></label>
+              </div>
+            </div>
+
+            <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
+              <button type="button" id="btnResetDemo" class="px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 text-xs font-medium">Khôi phục dữ liệu mẫu</button>
+              <button type="submit" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Lưu cấu hình</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= MODALS ================= -->
+  <!-- Generic Modal Backdrop -->
+  <div id="modalBackdrop" class="no-print fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+    <div id="modalBox" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Tiêu đề</h3>
+        <button id="btnCloseModal" class="p-1 rounded-lg hover:bg-slate-200 text-slate-500 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 overflow-y-auto custom-scroll space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+    <!-- VIETNAMESE MONDAY-FIRST DATE PICKER POPOVER -->
+  <div id="vnDatePickerPopover" class="hidden no-print"></div>
+
+<div id="weekNoteTooltip" class="no-print hidden fixed z-[80] max-w-xs pointer-events-none rounded-xl bg-slate-900/95 text-white border border-violet-400/60 shadow-xl px-3 py-2 text-xs leading-relaxed"></div>
+<div id="toastContainer" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Tệp cấu hình ngoài cùng thư mục (tùy chọn — tự nạp trên cả GitHub Pages và mở trực tiếp file://) -->
+  <script src="./khgd_config.js" onerror="void 0"></script>
+
+  <script id="khgdBootCfgScript">
+    /* __KHGD_BOOT_CONFIG_START__ */
+    var EMBEDDED_BOOT_CONFIG = {
+          "githubConfig": {},
+          "adminConfig": {
+            "passwordHash": "vhqn_6e1ec5074c6c5173",
+            "updatedAt": ""
+          }
+        };
+    /* __KHGD_BOOT_CONFIG_END__ */
+  </script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="./firebase-config.js?v=20261219"></script>
+  <!-- Mã chương trình: nạp theo đúng thứ tự, 14-init-events.js phải ở cuối -->
+  <script src="./js/01-state-data.js?v=20261219"></script>
+  <script src="./js/02-history-github.js?v=20261219"></script>
+  <script src="./js/03-date-lunar.js?v=20261219"></script>
+  <script src="./js/04-date-picker.js?v=20261219"></script>
+  <script src="./js/05-schedule-engine.js?v=20261219"></script>
+  <script src="./js/06-auto-scheduler.js?v=20261219"></script>
+  <script src="./js/07-ui-render.js?v=20261219"></script>
+  <script src="./js/08-excel-print-tkb.js?v=20261219"></script>
+  <script src="./js/09-modals.js?v=20261219"></script>
+  <script src="./js/10-excel-export.js?v=20261219"></script>
+  <script src="./js/11-curriculum.js?v=20261219"></script>
+  <script src="./js/12-toast-tabs.js?v=20261219"></script>
+  <script src="./js/13-exam-schedule.js?v=20261219"></script>
+  <script src="./js/14-firebase-sync.js?v=20261219"></script>
+  <script src="./js/15-init-events.js?v=20261219"></script>
+  <datalist id="standardRoomsDatalist">
+    <option value="401-T3">401-T3 (Cường)</option>
+    <option value="402-T3">402-T3 (Huân)</option>
+    <option value="403-T3">403-T3 (Luyến - Phòng Lý thuyết)</option>
+    <option value="404-T3">404-T3</option>
+    <option value="405-T3">405-T3</option>
+    <option value="406-T3">406-T3 (Phòng Lý thuyết)</option>
+    <option value="407-T3">407-T3 (Truyện)</option>
+    <option value="408-T3">408-T3</option>
+    <option value="409-T3">409-T3 (Khuyến)</option>
+    <option value="501-T3">501-T3 (Diệp)</option>
+    <option value="502-T3">502-T3 (Tùng)</option>
+    <option value="503-T3">503-T3 (Duyệt)</option>
+    <option value="504-T3">504-T3</option>
+    <option value="505-T3">505-T3 (Giang)</option>
+    <option value="506-T3">506-T3 (Hạnh)</option>
+    <option value="507-T3">507-T3 (Đồng)</option>
+    <option value="508-T3">508-T3 (Ngà)</option>
+    <option value="509-T3">509-T3 (Hòa)</option>
+  </datalist>
+</body>
+</html>
